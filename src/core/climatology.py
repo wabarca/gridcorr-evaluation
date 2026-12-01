@@ -14,6 +14,8 @@ from ..io.netcdf_loader import (
     load_daily_chirts_raw,
     load_daily_chirts_corr,
     rename_coords_latlon,
+    resolve_consolidated_nc,
+    load_cube_for_dates,
 )
 
 
@@ -114,12 +116,31 @@ def make_period_title(
     return str(year)
 
 
+def _reduce_time_stat(da_stack: xr.DataArray, stat: str) -> xr.DataArray:
+    """Aplica el estadístico temporal solicitado sobre la dimensión 'time'."""
+    if stat in ["mean", "avg"]:
+        return da_stack.mean("time", skipna=True)
+    elif stat in ["accum", "sum", "tot"]:
+        return da_stack.sum("time", min_count=1)
+    elif stat == "max":
+        return da_stack.max("time", skipna=True)
+    elif stat == "min":
+        return da_stack.min("time", skipna=True)
+    else:
+        raise ValueError(f"Estadístico inválido: {stat}")
+
+
 def load_period_stat_raw(
     dir_chirts: str, dates_ymd: List[str], prefix_chirts: str, stat: str
 ) -> xr.DataArray:
     """
     Carga campos diarios de producto original para un período y calcula el estadístico temporal.
     """
+    cube_path = resolve_consolidated_nc(dir_chirts)
+    if cube_path is not None:
+        da_stack = load_cube_for_dates(cube_path, dates_ymd)
+        return _reduce_time_stat(da_stack, stat)
+
     das = []
     for ymd in dates_ymd:
         try:
@@ -133,16 +154,7 @@ def load_period_stat_raw(
         raise FileNotFoundError(f"No se encontraron archivos diarios en '{dir_chirts}' para las fechas solicitadas.")
 
     da_stack = xr.concat(das, dim="time")
-    if stat in ["mean", "avg"]:
-        return da_stack.mean("time", skipna=True)
-    elif stat in ["accum", "sum", "tot"]:
-        return da_stack.sum("time", min_count=1)
-    elif stat == "max":
-        return da_stack.max("time", skipna=True)
-    elif stat == "min":
-        return da_stack.min("time", skipna=True)
-    else:
-        raise ValueError(f"Estadístico inválido: {stat}")
+    return _reduce_time_stat(da_stack, stat)
 
 
 def load_period_stat_corr(
@@ -151,6 +163,11 @@ def load_period_stat_corr(
     """
     Carga campos diarios de producto corregido para un período y calcula el estadístico temporal.
     """
+    cube_path = resolve_consolidated_nc(dir_merged)
+    if cube_path is not None:
+        da_stack = load_cube_for_dates(cube_path, dates_ymd)
+        return _reduce_time_stat(da_stack, stat)
+
     das = []
     for ymd in dates_ymd:
         try:
@@ -164,16 +181,7 @@ def load_period_stat_corr(
         raise FileNotFoundError(f"No se encontraron archivos corregidos en '{dir_merged}' para las fechas solicitadas.")
 
     da_stack = xr.concat(das, dim="time")
-    if stat in ["mean", "avg"]:
-        return da_stack.mean("time", skipna=True)
-    elif stat in ["accum", "sum", "tot"]:
-        return da_stack.sum("time", min_count=1)
-    elif stat == "max":
-        return da_stack.max("time", skipna=True)
-    elif stat == "min":
-        return da_stack.min("time", skipna=True)
-    else:
-        raise ValueError(f"Estadístico inválido: {stat}")
+    return _reduce_time_stat(da_stack, stat)
 
 
 def period_station_stat(

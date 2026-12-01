@@ -12,7 +12,11 @@ import xarray as xr
 from matplotlib.colors import LightSource
 
 from ..config.constants import FILL_VALUE
-from ..io.netcdf_loader import rename_coords_latlon
+from ..io.netcdf_loader import (
+    rename_coords_latlon,
+    resolve_consolidated_nc,
+    load_cube_for_year,
+)
 
 
 def load_annual_temp_stat(
@@ -41,31 +45,35 @@ def load_annual_temp_stat(
     xarray.DataArray
         Campo anual con el estadístico calculado.
     """
-    glob_pat = os.path.join(data_dir, f"{prefix}{year}*.nc")
-    files = sorted(glob.glob(glob_pat))
-    if not files:
-        # Fallback de búsqueda si el prefijo difiere ligeramente
-        clean_prefix = prefix.rstrip("_")
-        files = sorted(glob.glob(os.path.join(data_dir, f"{clean_prefix}*{year}*.nc")))
+    cube_path = resolve_consolidated_nc(data_dir)
+    if cube_path is not None:
+        da_all = load_cube_for_year(cube_path, year)
+    else:
+        glob_pat = os.path.join(data_dir, f"{prefix}{year}*.nc")
+        files = sorted(glob.glob(glob_pat))
         if not files:
-            files = sorted(glob.glob(os.path.join(data_dir, f"*{year}*.nc")))
-    if not files:
-        raise FileNotFoundError(f"No se encontraron archivos con patrón: {glob_pat} en '{data_dir}'")
+            # Fallback de búsqueda si el prefijo difiere ligeramente
+            clean_prefix = prefix.rstrip("_")
+            files = sorted(glob.glob(os.path.join(data_dir, f"{clean_prefix}*{year}*.nc")))
+            if not files:
+                files = sorted(glob.glob(os.path.join(data_dir, f"*{year}*.nc")))
+        if not files:
+            raise FileNotFoundError(f"No se encontraron archivos con patrón: {glob_pat} en '{data_dir}'")
 
-    das = []
-    for fp in files:
-        ds = xr.open_dataset(fp)
-        v = varname if varname in ds else list(ds.data_vars)[0]
-        da = rename_coords_latlon(ds[v])
+        das = []
+        for fp in files:
+            ds = xr.open_dataset(fp)
+            v = varname if varname in ds else list(ds.data_vars)[0]
+            da = rename_coords_latlon(ds[v])
 
-        if "time" in da.coords and getattr(da["time"], "size", 0) == 1:
-            da = da.squeeze("time", drop=True)
+            if "time" in da.coords and getattr(da["time"], "size", 0) == 1:
+                da = da.squeeze("time", drop=True)
 
-        da = da.where(da != FILL_VALUE)
-        das.append(da)
-        ds.close()
+            da = da.where(da != FILL_VALUE)
+            das.append(da)
+            ds.close()
 
-    da_all = xr.concat(das, dim="time")
+        da_all = xr.concat(das, dim="time")
 
     stat_lower = stat.lower()
     if stat_lower in ["mean", "avg"]:
@@ -125,6 +133,12 @@ def load_daily_sum_for_year(
 
     Preserva la lógica de conteo de días válidos y reemplazo por NaN donde valid_count == 0.
     """
+    cube_path = resolve_consolidated_nc(data_dir)
+    if cube_path is not None:
+        da_yr = load_cube_for_year(cube_path, year)
+        valid_count = xr.where(np.isnan(da_yr), 0, 1).sum("time")
+        return da_yr.sum("time", skipna=True).where(valid_count > 0)
+
     glob_pat = os.path.join(data_dir, f"{pattern_prefix}{year}*.nc")
     files = sorted(glob.glob(glob_pat))
     if not files:

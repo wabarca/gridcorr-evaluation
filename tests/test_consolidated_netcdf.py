@@ -1,0 +1,170 @@
+# -*- coding: utf-8 -*-
+"""
+Unit tests for consolidated multi-time (3D) NetCDF cube loading and aggregations.
+"""
+
+import numpy as np
+import pandas as pd
+import xarray as xr
+
+from src.config.constants import FILL_VALUE
+from src.io.netcdf_loader import (
+    load_daily_chirts_raw,
+    load_daily_chirts_corr,
+    resolve_consolidated_nc,
+)
+from src.core.spatial import load_annual_temp_stat, load_daily_sum_for_year
+from src.core.climatology import (
+    get_dates_for_period,
+    load_period_stat_raw,
+    load_period_stat_corr,
+)
+from src.application.models import AnalysisRequest, ProductType, ProcessingMode
+from src.application.validators import validate_analysis_request
+
+
+def _make_3d_cube(
+    path: str,
+    dates: pd.DatetimeIndex,
+    var_name: str = "precip",
+    coord_names: tuple = ("latitude", "longitude"),
+    base_val: float = 10.0,
+) -> str:
+    """Crea un NetCDF 3D sintético (time, lat, lon) con _FillValue = -9999."""
+    lat_name, lon_name = coord_names
+    lats = np.array([13.5, 14.0], dtype=np.float32)
+    lons = np.array([-89.5, -89.0], dtype=np.float32)
+
+    data = np.full((len(dates), len(lats), len(lons)), base_val, dtype=np.float32)
+    # Variar valores por día para verificar selección exacta y estadísticas
+    for i in range(len(dates)):
+        data[i, :, :] = base_val + float(i % 5)
+    # Insertar un FILL_VALUE en el primer punto del primer día
+    data[0, 0, 0] = np.float32(FILL_VALUE)
+
+    ds = xr.Dataset(
+        {
+            var_name: (
+                ["time", lat_name, lon_name],
+                data,
+                {"_FillValue": np.float32(FILL_VALUE), "missing_value": np.float32(FILL_VALUE)},
+            )
+        },
+        coords={
+            "time": dates,
+            lat_name: lats,
+            lon_name: lons,
+        },
+    )
+    ds.to_netcdf(path)
+    ds.close()
+    return path
+
+
+def test_consolidated_daily_slice_and_folder_autodetect(tmp_path):
+    """Verifica extracción diaria desde archivo .nc único y autodetección en carpeta."""
+    dates = pd.date_range("2005-01-01", "2005-01-10", freq="D")
+    nc_raw = _make_3d_cube(
+        str(tmp_path / "chirpsv2_1991_2020.nc"),
+        dates,
+        var_name="precip",
+        coord_names=("latitude", "longitude"),
+        base_val=5.0,
+    )
+    mrg_dir = tmp_path / "merged_folder"
+    mrg_dir.mkdir()
+    _make_3d_cube(
+        str(mrg_dir / "chirpsv3_merged.nc"),
+        dates,
+        var_name="precip",
+        coord_names=("lat", "lon"),
+        base_val=8.0,
+    )
+
+    assert resolve_consolidated_nc(nc_raw) == nc_raw
+    assert resolve_consolidated_nc(str(mrg_dir)) is not None
+
+    # Día 0 (2005-01-01) tiene FILL_VALUE en (0, 0) y 5.0 en el resto
+    da_raw_d0 = load_daily_chirts_raw(nc_raw, "2005-01-01")
+    assert set(da_raw_d0.dims) == {"lat", "lon"}
+    assert np.isnan(da_raw_d0.values[0, 0])
+    assert float(da_raw_d0.values[1, 1]) == 5.0
+
+    # Día 2 (2005-01-03) tiene 5.0 + 2 = 7.0 para raw y 8.0 + 2 = 10.0 para corr
+    da_raw_d2 = load_daily_chirts_raw(nc_raw, "20050103")
+    da_corr_d2 = load_daily_chirts_corr(str(mrg_dir), "2005-01-03")
+    assert float(da_raw_d2.values[0, 0]) == 7.0
+    assert float(da_corr_d2.values[0, 0]) == 10.0
+
+
+def test_consolidated_annual_aggregations(tmp_path):
+    """Verifica agregaciones anuales de temperatura y precipitación sobre cubos 3D."""
+    dates = pd.date_range("2004-12-30", "2005-01-05", freq="D")
+    nc_temp = _make_3d_cube(
+        str(tmp_path / "chirts_tmax.nc"),
+        dates,
+        var_name="temp",
+        coord_names=("latitude", "longitude"),
+        base_val=25.0,
+    )
+
+    # En 2005 hay 5 días (indices 2..6 -> valores 27, 28, 29, 25, 26)
+    da_mean = load_annual_temp_stat(nc_temp, 2005, "temp_", "tmax", "mean")
+    da_max = load_annual_temp_stat(nc_temp, 2005, "temp_", "tmax", "max")
+    da_min = load_annual_temp_stat(nc_temp, 2005, "temp_", "tmax", "min")
+
+    np.testing.assert_allclose(da_mean.values, 27.0)
+    np.testing.assert_allclose(da_max.values, 29.0)
+    np.testing.assert_allclose(da_min.values, 25.0)
+
+    # Precipitación acumulada anual en 2005 (27+28+29+25+26 = 135.0)
+    da_sum = load_daily_sum_for_year(nc_temp, 2005, "precip_")
+    np.testing.assert_allclose(da_sum.values, 135.0)
+
+
+def test_consolidated_period_djfm_cross_year(tmp_path):
+    """Verifica extracción de temporada DJFM cruzando de año desde cubo 3D."""
+    dates = pd.date_range("2004-12-01", "2005-03-31", freq="D")
+    nc_raw = _make_3d_cube(
+        str(tmp_path / "raw_djfm.nc"),
+        dates,
+        var_name="temp",
+        base_val=20.0,
+    )
+    nc_corr = _make_3d_cube(
+        str(tmp_path / "corr_djfm.nc"),
+        dates,
+        var_name="temp",
+        base_val=21.0,
+    )
+
+    djfm_dates = get_dates_for_period(2005, "season", season="DJFM")
+    da_raw_p = load_period_stat_raw(nc_raw, djfm_dates, "temp_", "mean")
+    da_corr_p = load_period_stat_corr(nc_corr, djfm_dates, "tmax", "max")
+
+    assert da_raw_p.shape == (2, 2)
+    assert float(da_corr_p.values[0, 0]) == 25.0  # max(21 + 0..4)
+
+
+def test_validator_accepts_consolidated_nc_files(tmp_path):
+    """Verifica que validate_analysis_request acepte archivos .nc únicos."""
+    csv_path = tmp_path / "stations.csv"
+    csv_path.write_text(
+        "ID,ST1\nLON,-89.0\nLAT,13.5\nELV,500\n20050101,10.0\n",
+        encoding="utf-8",
+    )
+    dates = pd.date_range("2005-01-01", "2005-01-03", freq="D")
+    nc_raw = _make_3d_cube(str(tmp_path / "raw.nc"), dates)
+    nc_corr = _make_3d_cube(str(tmp_path / "corr.nc"), dates)
+
+    req = AnalysisRequest(
+        product=ProductType.CHIRPS,
+        csv_path=str(csv_path),
+        dir_original=nc_raw,
+        dir_merged=nc_corr,
+        out_dir=str(tmp_path / "out"),
+        mode=ProcessingMode.DAILY,
+        date_str="2005-01-01",
+    )
+    val = validate_analysis_request(req)
+    assert val.is_valid, f"Errores inesperados: {val.errors}"

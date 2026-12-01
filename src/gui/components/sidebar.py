@@ -257,25 +257,45 @@ def render_sidebar() -> Tuple[AnalysisRequest, bool, bool, str]:
         )
 
     # NetCDF Original
-    st.sidebar.markdown("**2. Directorio NetCDF Originales:**")
+    st.sidebar.markdown("**2. NetCDF Originales (Carpeta o Archivo .nc):**")
     dir_original = st.sidebar.text_input("Ruta Originales", key="input_raw_dir", label_visibility="collapsed")
-    with st.sidebar:
+    col_raw_1, col_raw_2 = st.sidebar.columns(2)
+    with col_raw_1:
         render_file_picker_button(
             target_session_key="input_raw_dir",
             target_type="dir",
             initial_dir=dir_original if dir_original else None,
-            label="Seleccionar Carpeta Originales...",
+            label="Carpeta...",
+            key_prefix="input_raw_dir_folder",
+        )
+    with col_raw_2:
+        render_file_picker_button(
+            target_session_key="input_raw_dir",
+            target_type="nc",
+            initial_dir=os.path.dirname(dir_original) if (dir_original and os.path.isfile(dir_original)) else (dir_original if dir_original else None),
+            label="Archivo .nc...",
+            key_prefix="input_raw_dir_nc",
         )
 
     # NetCDF Corregido
-    st.sidebar.markdown("**3. Directorio NetCDF Corregidos:**")
+    st.sidebar.markdown("**3. NetCDF Corregidos (Carpeta o Archivo .nc):**")
     dir_merged = st.sidebar.text_input("Ruta Corregidos", key="input_mrg_dir", label_visibility="collapsed")
-    with st.sidebar:
+    col_mrg_1, col_mrg_2 = st.sidebar.columns(2)
+    with col_mrg_1:
         render_file_picker_button(
             target_session_key="input_mrg_dir",
             target_type="dir",
             initial_dir=dir_merged if dir_merged else None,
-            label="Seleccionar Carpeta Corregidos...",
+            label="Carpeta...",
+            key_prefix="input_mrg_dir_folder",
+        )
+    with col_mrg_2:
+        render_file_picker_button(
+            target_session_key="input_mrg_dir",
+            target_type="nc",
+            initial_dir=os.path.dirname(dir_merged) if (dir_merged and os.path.isfile(dir_merged)) else (dir_merged if dir_merged else None),
+            label="Archivo .nc...",
+            key_prefix="input_mrg_dir_nc",
         )
 
     # DEM (Relieve topográfico para mapas)

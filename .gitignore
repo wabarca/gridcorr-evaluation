@@ -1,15 +1,55 @@
-DATA/
-salidas/
-Datos/
-Shapefile/
-gridcorr_evaluation.egg-info/
-CHIRPS/
-CHIRTS/
+# Python bytecode & packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+.eggs/
+build/
+dist/
+wheels/
+
+# Virtual environments & secrets
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+ENV/
+env/
+
+# Tests & linters caches
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.tox/
+
+# IDEs & OS
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# R & temporary media
+.RData
+.Rhistory
 *.jpg
 *.jpeg
 *.png
-.RData
-.Rhistory
-.github/
-.pytest_cache/
-salidas_test_month/
+
+# Local user config & project data / outputs
+user_settings.json
+DATA/
+!DATA/README.md
+Datos/
+Shapefile/
+CHIRPS/
+CHIRTS/
+salidas/
+salidas*/

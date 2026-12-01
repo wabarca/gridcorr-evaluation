@@ -13,6 +13,21 @@ from .models import AnalysisRequest, ValidationResult, ProductType, ProcessingMo
 from ..config.constants import SEASONS
 
 
+def _validate_netcdf_source(path: str, label: str, res: ValidationResult) -> None:
+    """Valida una ruta de entrada NetCDF (directorio con archivos diarios o archivo .nc consolidado)."""
+    if not path:
+        res.add_error(f"Debe especificar el directorio o archivo NetCDF {label}.")
+    elif os.path.isfile(path):
+        if not path.lower().endswith(".nc"):
+            res.add_error(f"El archivo {label} debe tener extensión .nc: '{path}'")
+    elif os.path.isdir(path):
+        nc_files = glob.glob(os.path.join(path, "*.nc"))
+        if not nc_files:
+            res.add_warning(f"No se encontraron archivos .nc en el directorio {label}: '{path}'")
+    else:
+        res.add_error(f"La ruta {label} no existe o no es un directorio/archivo .nc válido: '{path}'")
+
+
 def validate_analysis_request(req: AnalysisRequest) -> ValidationResult:
     """
     Valida exhaustivamente una solicitud de análisis antes de su ejecución.
@@ -35,25 +50,11 @@ def validate_analysis_request(req: AnalysisRequest) -> ValidationResult:
         except Exception as e:
             res.add_error(f"Error al leer el archivo CSV de estaciones: {str(e)}")
 
-    # 2. Validación de directorio original
-    if not req.dir_original:
-        res.add_error("Debe especificar el directorio con archivos NetCDF originales.")
-    elif not os.path.isdir(req.dir_original):
-        res.add_error(f"El directorio original no existe o no es una carpeta válida: '{req.dir_original}'")
-    else:
-        nc_files = glob.glob(os.path.join(req.dir_original, "*.nc"))
-        if not nc_files:
-            res.add_warning(f"No se encontraron archivos .nc en el directorio original: '{req.dir_original}'")
+    # 2. Validación de fuente NetCDF original (carpeta diaria o archivo único consolidado)
+    _validate_netcdf_source(req.dir_original, "original", res)
 
-    # 3. Validación de directorio corregido
-    if not req.dir_merged:
-        res.add_error("Debe especificar el directorio con archivos NetCDF corregidos.")
-    elif not os.path.isdir(req.dir_merged):
-        res.add_error(f"El directorio corregido no existe o no es una carpeta válida: '{req.dir_merged}'")
-    else:
-        nc_files = glob.glob(os.path.join(req.dir_merged, "*.nc"))
-        if not nc_files:
-            res.add_warning(f"No se encontraron archivos .nc en el directorio corregido: '{req.dir_merged}'")
+    # 3. Validación de fuente NetCDF corregida (carpeta diaria o archivo único consolidado)
+    _validate_netcdf_source(req.dir_merged, "corregido", res)
 
     # 4. Validación de DEM (Obligatorio para CHIRTS)
     if req.product == ProductType.CHIRTS:

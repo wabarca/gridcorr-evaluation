@@ -209,3 +209,22 @@ def test_detect_product_label_from_paths(tmp_path):
     v3_dir.mkdir()
     (v3_dir / "chirps-v3.0.1991.01.01.nc").write_text("", encoding="utf-8")
     assert detect_product_label(str(v3_dir), "precip") == "CHIRPSv3"
+
+
+def test_plot_delta_grid_field_float32_vs_float64_coords(tmp_path):
+    """Verifica que plot_delta_grid_field alinee coordenadas float64 (CHIRPSv3) vs float32 (CDT) sin error fmax."""
+    from src.visualization.maps import plot_delta_grid_field
+
+    lats_64 = np.array([13.5, 14.0], dtype=np.float64) + 1e-8
+    lons_64 = np.array([-89.5, -89.0], dtype=np.float64) - 1e-8
+    lats_32 = np.array([13.5, 14.0], dtype=np.float32)
+    lons_32 = np.array([-89.5, -89.0], dtype=np.float32)
+
+    da_raw = xr.DataArray(np.full((2, 2), 100.0, dtype=np.float32), dims=["lat", "lon"], coords={"lat": lats_64, "lon": lons_64})
+    da_corr = xr.DataArray(np.full((2, 2), 110.0, dtype=np.float32), dims=["lat", "lon"], coords={"lat": lats_32, "lon": lons_32})
+    dem = xr.DataArray(np.full((2, 2), 500.0, dtype=np.float32), dims=["lat", "lon"], coords={"lat": lats_32, "lon": lons_32})
+
+    out_png = str(tmp_path / "delta_aligned.png")
+    res = plot_delta_grid_field(da_raw, da_corr, dem, out_png, "Test Align", units="mm")
+    assert (tmp_path / "delta_aligned.png").exists()
+    assert res == out_png

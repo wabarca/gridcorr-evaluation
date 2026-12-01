@@ -41,7 +41,7 @@ from ..config.constants import (
     CHIRTS_VMAX,
 )
 from ..io.netcdf_loader import rename_coords_latlon
-from ..core.spatial import calculate_hillshade
+from ..core.spatial import calculate_hillshade, align_grid_to_reference
 
 
 def _figsize_from_extent(extent: Tuple[float, float, float, float], base_height: float = 5.8) -> Tuple[float, float]:
@@ -863,7 +863,7 @@ def plot_delta_grid_field(
     if delta_override is None:
         if da_raw is None or da_corr is None:
             raise ValueError("Se requieren da_raw y da_corr si delta_override no se suministra.")
-        da_raw = rename_coords_latlon(da_raw)
+        da_raw = align_grid_to_reference(da_raw, da_corr)
         da_corr = rename_coords_latlon(da_corr)
         # Asegurar cálculo de diferencia estricto en celdas con datos válidos en ambos productos
         raw_vals = da_raw.where(np.isfinite(da_raw))
@@ -903,7 +903,7 @@ def plot_delta_grid_field(
     do_labels = _should_show_labels(stations_df, extent, show_labels)
 
     data = delta.values
-    vmax = np.nanmax(np.abs(data))
+    vmax = float(np.nanmax(np.abs(data))) if data.size > 0 else 1.0
     if not np.isfinite(vmax) or vmax == 0:
         vmax = 1.0
     vmin = -vmax

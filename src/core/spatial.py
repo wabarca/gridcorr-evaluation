@@ -19,6 +19,26 @@ from ..io.netcdf_loader import (
 )
 
 
+def align_grid_to_reference(da: xr.DataArray, ref: xr.DataArray) -> xr.DataArray:
+    """
+    Alinea espacialmente `da` sobre las coordenadas (lat, lon) de `ref` cuando
+    difieren en precisión numérica (ej. float32 vs float64) o resolución.
+    """
+    da = rename_coords_latlon(da)
+    ref = rename_coords_latlon(ref)
+    try:
+        if (
+            da.sizes.get("lat") == ref.sizes.get("lat")
+            and da.sizes.get("lon") == ref.sizes.get("lon")
+            and np.allclose(da["lat"].values, ref["lat"].values, atol=1e-6)
+            and np.allclose(da["lon"].values, ref["lon"].values, atol=1e-6)
+        ):
+            return da.assign_coords(lat=ref["lat"].values, lon=ref["lon"].values)
+    except Exception:
+        pass
+    return da.interp(lat=ref["lat"], lon=ref["lon"], method="nearest")
+
+
 def load_annual_temp_stat(
     data_dir: str, year: int, prefix: str, varname: str, stat: str
 ) -> xr.DataArray:

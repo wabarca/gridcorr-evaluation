@@ -54,6 +54,7 @@ from ..core.spatial import (
     annual_station_accum,
     load_annual_temp_stat,
     annual_station_stat,
+    align_grid_to_reference,
 )
 from ..core.climatology import (
     get_dates_for_period,
@@ -980,7 +981,7 @@ class ChirpsService:
                 float(da_chirps.lat.min()), float(da_chirps.lat.max())
             )
 
-            deltas_for_global.append(da_merged - da_chirps)
+            deltas_for_global.append(da_merged - align_grid_to_reference(da_chirps, da_merged))
 
             out_png = os.path.join(out_maps_dir, f"precip_accum_anual_{year}.png")
             plot_side_by_side(
@@ -1783,7 +1784,7 @@ class ChirtsService:
                 export_cmp_csv(stations_obs_year, da_raw, da_corr, year, req.var, stat_name, csv_cmp_year)
                 res.generated_csvs.append(csv_cmp_year)
 
-                delta_yr = da_corr - da_raw
+                delta_yr = da_corr - align_grid_to_reference(da_raw, da_corr)
                 deltas_for_global.append(delta_yr)
 
                 year_dir = os.path.join(global_dir, str(year))

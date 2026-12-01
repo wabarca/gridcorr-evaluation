@@ -34,6 +34,7 @@ from ..io.netcdf_loader import (
     load_daily_chirts_corr,
     load_dem_dataset,
     rename_coords_latlon,
+    detect_product_label,
 )
 from ..io.exporters import (
     export_cmp_csv,
@@ -620,6 +621,7 @@ class ChirpsService:
             da_left=da_raw, da_right=da_corr, dem=dem, year=date, var="precip",
             stat="daily", stations_obs_year=stations_obs_day, out_png=out_png, extent=extent_plot,
             show_labels=req.show_labels,
+            product_label=detect_product_label(req.dir_original, "precip"),
         )
         res.generated_maps.append(out_png)
 
@@ -798,6 +800,7 @@ class ChirpsService:
                         da_left=da_raw, da_right=da_corr, dem=dem, year=title_label,
                         var="precip", stat=stat_name, stations_obs_year=stations_obs, out_png=out_png, extent=extent_plot,
                         show_labels=req.show_labels,
+                        product_label=detect_product_label(req.dir_original, "precip"),
                     )
                     res.generated_maps.append(out_png)
 
@@ -991,6 +994,7 @@ class ChirpsService:
                 stat="accum",
                 extent=extent_plot,
                 show_labels=req.show_labels,
+                product_label=detect_product_label(req.dir_original, "precip"),
             )
             res.generated_maps.append(out_png)
 
@@ -1010,9 +1014,9 @@ class ChirpsService:
             export_cmp_csv(stations_obs_year, da_chirps, da_merged, year, "precip", "accum", csv_cmp_year)
             res.generated_csvs.append(csv_cmp_year)
 
-            if os.path.exists(csv_cmp_year):
+            if os.path.exists(csv_cmp_year) and os.path.getsize(csv_cmp_year) > 0:
                 df_cmp_yr = pd.read_csv(csv_cmp_year)
-                if "grid_corr" in df_cmp_yr.columns and "grid_raw" in df_cmp_yr.columns:
+                if not df_cmp_yr.empty and "grid_corr" in df_cmp_yr.columns and "grid_raw" in df_cmp_yr.columns:
                     df_cmp_yr["delta_grid"] = df_cmp_yr["grid_corr"] - df_cmp_yr["grid_raw"]
                     out_png_delta_st = os.path.join(year_dir, f"delta_grid_stations_precip_accum_{year}.png")
                     plot_delta_grid_at_stations(
@@ -1423,6 +1427,7 @@ class ChirtsService:
             da_left=da_raw, da_right=da_corr, dem=dem, year=date, var=req.var,
             stat="daily", stations_obs_year=stations_obs_day, out_png=out_png, extent=extent_plot,
             show_labels=req.show_labels,
+            product_label=detect_product_label(req.dir_original, req.var),
         )
         res.generated_maps.append(out_png)
 
@@ -1581,6 +1586,7 @@ class ChirtsService:
                         da_left=da_raw, da_right=da_corr, dem=dem, year=title_label,
                         var=req.var, stat=stat_name, stations_obs_year=stations_obs, out_png=out_png, extent=extent_plot,
                         show_labels=req.show_labels,
+                        product_label=detect_product_label(req.dir_original, req.var),
                     )
                     res.generated_maps.append(out_png)
 
@@ -1769,6 +1775,7 @@ class ChirtsService:
                     da_left=da_raw, da_right=da_corr, dem=dem, year=year,
                     var=req.var, stat=stat_name, stations_obs_year=stations_obs_year, out_png=out_png_map, extent=extent_plot,
                     show_labels=req.show_labels,
+                    product_label=detect_product_label(req.dir_original, req.var),
                 )
                 res.generated_maps.append(out_png_map)
 
@@ -1791,9 +1798,9 @@ class ChirtsService:
                 )
                 res.generated_maps.append(out_png_delta_field)
 
-                if os.path.exists(csv_cmp_year):
+                if os.path.exists(csv_cmp_year) and os.path.getsize(csv_cmp_year) > 0:
                     df_cmp_yr = pd.read_csv(csv_cmp_year)
-                    if "grid_corr" in df_cmp_yr.columns and "grid_raw" in df_cmp_yr.columns:
+                    if not df_cmp_yr.empty and "grid_corr" in df_cmp_yr.columns and "grid_raw" in df_cmp_yr.columns:
                         df_cmp_yr["delta_grid"] = df_cmp_yr["grid_corr"] - df_cmp_yr["grid_raw"]
                         out_png_delta_st = os.path.join(year_dir, f"delta_grid_stations_{req.var}_{stat_name}_{year}.png")
                         plot_delta_grid_at_stations(

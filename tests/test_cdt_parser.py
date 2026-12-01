@@ -71,3 +71,23 @@ def test_parse_cdt_csv_short_file_raises():
     finally:
         if os.path.exists(temp_path):
             os.remove(temp_path)
+
+
+def test_parse_cdt_csv_quoted_headers_and_dates(tmp_path):
+    """Verifica lectura de CSV CDT exportado con comillas dobles en encabezados y fechas."""
+    p = tmp_path / "quoted_cdt.csv"
+    p.write_text(
+        '"Dates","CR_E100633","HO_Roatan"\n'
+        '"LON",-83.43,-86.51\n'
+        '"LAT",8.60,16.32\n'
+        '"DAILY/ELV",24,3\n'
+        '"19910101",15.3,9.5\n'
+        '"19910102",4.1,-99\n',
+        encoding="utf-8",
+    )
+
+    meta, df_long = parse_cdt_csv(str(p), value_name="precip_station")
+    assert list(meta["station_id"]) == ["CR_E100633", "HO_Roatan"]
+    assert len(df_long) == 4
+    assert set(df_long["date"]) == {"19910101", "19910102"}
+    assert float(df_long.loc[(df_long["date"] == "19910101") & (df_long["station_id"] == "CR_E100633"), "precip_station"].iloc[0]) == 15.3

@@ -3,6 +3,7 @@
 Parser for station observations in CDT (Climate Data Tool) CSV format.
 """
 
+import csv
 import re
 from typing import Optional, Tuple
 import numpy as np
@@ -43,16 +44,16 @@ def parse_cdt_csv(
     if value_name is None:
         value_name = "precip_station"
 
-    with open(csv_path, "r", encoding="utf-8") as f:
-        lines = f.read().splitlines()
+    with open(csv_path, "r", encoding="utf-8", newline="") as f:
+        rows = [[cell.strip() for cell in row] for row in csv.reader(f) if any(c.strip() for c in row)]
 
-    if len(lines) < 5:
+    if len(rows) < 5:
         raise ValueError("CSV muy corto: se requieren al menos 5 líneas (metadatos + datos).")
 
-    stations_raw = [s.strip() for s in lines[0].split(",")]
-    lons_raw = [s.strip() for s in lines[1].split(",")]
-    lats_raw = [s.strip() for s in lines[2].split(",")]
-    elvs_raw = [s.strip() for s in lines[3].split(",")]
+    stations_raw = rows[0]
+    lons_raw = rows[1]
+    lats_raw = rows[2]
+    elvs_raw = rows[3]
 
     station_ids = stations_raw[1:]
     lons = [float(x) if x not in ("", "NA", "-99", "-99.0") else np.nan for x in lons_raw[1:]]
@@ -66,10 +67,9 @@ def parse_cdt_csv(
     date_pat = re.compile(r"^\d{8}$")
     data_rows = []
 
-    for row in lines[4:]:
-        if not row.strip():
+    for parts in rows[4:]:
+        if not parts:
             continue
-        parts = [p.strip() for p in row.split(",")]
         date_str = parts[0]
         if not date_pat.match(date_str):
             continue

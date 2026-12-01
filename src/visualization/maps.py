@@ -548,6 +548,7 @@ def plot_side_by_side(
     extent: Optional[Tuple[float, float, float, float]] = None,
     units: Optional[str] = None,
     show_labels: Optional[bool] = None,
+    product_label: Optional[str] = None,
 ) -> str:
     """
     Genera un mapa comparativo lado a lado (Original vs Corregido) en resolución 4K UHD con estaciones,
@@ -661,8 +662,9 @@ def plot_side_by_side(
                 hs_masked, dem_extent = None, None
 
         # Supertítulo general
+        prod_lbl = product_label or "CHIRPS"
         fig.suptitle(
-            f"Comparación CHIRPS vs CHIRPS Corregido — {year}\nPuntos: {stat_label_es} OBSERVADO en estaciones meteorológicas",
+            f"Comparación {prod_lbl} vs {prod_lbl} Corregido — {year}\nPuntos: {stat_label_es} OBSERVADO en estaciones meteorológicas",
             fontsize=14.5, fontweight="bold", y=0.96, color="#0F172A"
         )
 
@@ -725,8 +727,8 @@ def plot_side_by_side(
         _plot_side_by_side_stations(ax2, stations_obs_year, proj, "precip", stat, cmap, norm, is_regional, extent, units, do_labels)
 
         # Títulos de paneles
-        ax1.set_title(f"CHIRPSv2 Original — {stat_label_es} {year}", fontsize=13.0, fontweight="bold", y=1.02, color="#1E293B")
-        ax2.set_title(f"CHIRPSv2 Corregido (CDT) — {stat_label_es} {year}", fontsize=13.0, fontweight="bold", y=1.02, color="#1E293B")
+        ax1.set_title(f"{prod_lbl} Original — {stat_label_es} {year}", fontsize=13.0, fontweight="bold", y=1.02, color="#1E293B")
+        ax2.set_title(f"{prod_lbl} Corregido (CDT) — {stat_label_es} {year}", fontsize=13.0, fontweight="bold", y=1.02, color="#1E293B")
 
         # Barra de colores centrada y compacta proporcional al mapa de mejora
         cax = fig.add_axes([0.375, 0.075, 0.25, 0.022])
@@ -765,8 +767,9 @@ def plot_side_by_side(
             hs_masked, dem_extent = calculate_hillshade(dem)
 
         # Supertítulo general
+        prod_lbl = product_label or "CHIRTS"
         fig.suptitle(
-            f"Comparación CHIRTS vs CHIRTS Corregido — {year}\nPuntos: Estadístico OBSERVADO en estaciones meteorológicas",
+            f"Comparación {prod_lbl} ({var.upper()}) vs {prod_lbl} Corregido — {year}\nPuntos: Estadístico OBSERVADO en estaciones meteorológicas",
             fontsize=14.5, fontweight="bold", y=0.96, color="#0F172A"
         )
 
@@ -821,8 +824,8 @@ def plot_side_by_side(
         _plot_side_by_side_stations(ax2, stations_obs_year, proj, var, stat, cmap, norm, is_regional, extent, units, do_labels)
 
         # Títulos de paneles
-        ax1.set_title(f"CHIRTS Original — {var.upper()} {stat} ({year})", fontsize=13.0, fontweight="bold", y=1.02, color="#1E293B")
-        ax2.set_title(f"CHIRTS Corregido (CDT) — {var.upper()} {stat} ({year})", fontsize=13.0, fontweight="bold", y=1.02, color="#1E293B")
+        ax1.set_title(f"{prod_lbl} Original — {var.upper()} {stat} ({year})", fontsize=13.0, fontweight="bold", y=1.02, color="#1E293B")
+        ax2.set_title(f"{prod_lbl} Corregido (CDT) — {var.upper()} {stat} ({year})", fontsize=13.0, fontweight="bold", y=1.02, color="#1E293B")
 
         # Barra de colores centrada y compacta proporcional al mapa de mejora
         cax = fig.add_axes([0.375, 0.075, 0.25, 0.022])

@@ -292,6 +292,34 @@ def load_dem_dataset(dem_path: str) -> xr.DataArray:
     return da
 
 
+def detect_product_label(source_path: str, var: str = "precip") -> str:
+    """
+    Detecta la etiqueta del producto climático a partir del nombre del archivo o carpeta original.
+
+    Ejemplos:
+    - 'chirpsv2_...' / 'chirps-v2...' -> 'CHIRPSv2'
+    - 'chirpsv3_...' / 'chirps-v3...' -> 'CHIRPSv3'
+    - 'CHIRTS-ERA5.daily_Tmax...' -> 'CHIRTS'
+    """
+    is_precip = str(var).lower() in ["precip", "pr", "rain", "lluvia"]
+    candidates = []
+    if source_path:
+        candidates.append(os.path.basename(os.path.normpath(source_path)).lower())
+        if os.path.isdir(source_path):
+            nc_files = sorted(glob.glob(os.path.join(source_path, "*.nc")))
+            if nc_files:
+                candidates.append(os.path.basename(nc_files[0]).lower())
+
+    joined = " ".join(candidates)
+    if is_precip:
+        if any(tok in joined for tok in ["chirpsv3", "chirps-v3", "chirps_v3"]):
+            return "CHIRPSv3"
+        if any(tok in joined for tok in ["chirpsv2", "chirps-v2", "chirps_v2"]):
+            return "CHIRPSv2"
+        return "CHIRPS"
+    return "CHIRTS"
+
+
 def find_matching_netcdf_files(
     directory: str, pattern_prefix: str, year: Optional[int] = None
 ) -> List[str]:

@@ -168,3 +168,44 @@ def test_validator_accepts_consolidated_nc_files(tmp_path):
     )
     val = validate_analysis_request(req)
     assert val.is_valid, f"Errores inesperados: {val.errors}"
+
+
+def test_export_cmp_csv_empty_stations_writes_headers(tmp_path):
+    """Verifica que export_cmp_csv y build_station_improvement_csv escriban encabezados aunque no haya estaciones."""
+    from src.io.exporters import export_cmp_csv, build_station_improvement_csv
+
+    empty_stations = pd.DataFrame(columns=["station_id", "lon", "lat", "elev", "obs"])
+    da = xr.DataArray(
+        np.ones((2, 2), dtype=np.float32),
+        dims=["lat", "lon"],
+        coords={"lat": [13.5, 14.0], "lon": [-89.5, -89.0]},
+    )
+
+    out_cmp = str(tmp_path / "empty_cmp.csv")
+    export_cmp_csv(empty_stations, da, da, 1991, "precip", "accum", out_cmp)
+    df_cmp = pd.read_csv(out_cmp)
+    assert df_cmp.empty
+    assert "grid_raw" in df_cmp.columns and "err_corr" in df_cmp.columns
+
+    out_imp = str(tmp_path / "empty_imp.csv")
+    build_station_improvement_csv([out_cmp], "precip", "accum", out_imp, metric="rmse")
+    df_imp = pd.read_csv(out_imp)
+    assert df_imp.empty
+    assert "RMSE_raw" in df_imp.columns and "improvement_pct" in df_imp.columns
+
+
+def test_detect_product_label_from_paths(tmp_path):
+    """Verifica autodetección de CHIRPSv2, CHIRPSv3 y CHIRTS desde rutas o nombres de archivo."""
+    from src.io.netcdf_loader import detect_product_label
+
+    assert detect_product_label("chirpsv2_ca-rd_1991-2020_centroamerica.nc", "precip") == "CHIRPSv2"
+    assert detect_product_label("chirpsv3_ca-rd_1991_2020_centroamerica.nc", "precip") == "CHIRPSv3"
+    assert detect_product_label("datos_precip_genericos", "precip") == "CHIRPS"
+    assert detect_product_label("CHIRTS-ERA5.daily_Tmax.1991-2020_centroamerica.nc", "tmax") == "CHIRTS"
+    assert detect_product_label("CHIRTS-ERA5.daily_Tmin.1991-2020_centroamerica.nc", "tmin") == "CHIRTS"
+
+    # También detecta dentro de carpetas con archivos diarios
+    v3_dir = tmp_path / "precip_v3"
+    v3_dir.mkdir()
+    (v3_dir / "chirps-v3.0.1991.01.01.nc").write_text("", encoding="utf-8")
+    assert detect_product_label(str(v3_dir), "precip") == "CHIRPSv3"

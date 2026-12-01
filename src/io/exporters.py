@@ -130,7 +130,21 @@ def export_cmp_csv(
             }
         )
 
-    df_out = pd.DataFrame(rows)
+    expected_cols = [
+        "station_id",
+        "lat",
+        "lon",
+        f"{var}_{stat}_obs",
+        "grid_raw",
+        "grid_corr",
+        "err_raw",
+        "err_corr",
+        "abs_err_raw",
+        "abs_err_corr",
+        "rel_err_raw_pct",
+        "rel_err_corr_pct",
+    ]
+    df_out = pd.DataFrame(rows, columns=expected_cols) if not rows else pd.DataFrame(rows)
     os.makedirs(os.path.dirname(out_csv), exist_ok=True)
     df_out.to_csv(out_csv, index=False, float_format="%.4f")
     return out_csv
@@ -204,7 +218,18 @@ def build_station_improvement_csv(
             }
         )
 
-    df_out = pd.DataFrame(rows)
+    label_col = "RMSE" if metric.lower() == "rmse" else "MAE"
+    expected_imp_cols = [
+        "station_id",
+        "lat",
+        "lon",
+        f"{label_col}_raw",
+        f"{label_col}_corr",
+        f"delta_{label_col}",
+        f"improvement_{label_col}_pct",
+        "improvement_pct",
+    ]
+    df_out = pd.DataFrame(rows, columns=expected_imp_cols) if not rows else pd.DataFrame(rows)
     os.makedirs(os.path.dirname(out_csv), exist_ok=True)
     df_out.to_csv(out_csv, index=False, float_format="%.4f")
     return out_csv
